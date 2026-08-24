@@ -56,6 +56,15 @@ interface AnimatedPart {
   enabled: boolean
 }
 
+interface MovingPart {
+  object: Object3D
+  speed: number
+  axis: 'x' | 'y' | 'z'
+  min: number
+  max: number
+  enabled: boolean
+}
+
 interface PulsingLight {
   mesh: Mesh
   material: MeshStandardMaterial
@@ -70,6 +79,7 @@ interface DeviceVisualReferences {
   statusMaterials: readonly MeshStandardMaterial[]
   statusLight: PulsingLight
   animatedParts: readonly AnimatedPart[]
+  movingParts: readonly MovingPart[]
 }
 
 interface DeviceBuild {
@@ -77,6 +87,7 @@ interface DeviceBuild {
   statusMaterials: readonly MeshStandardMaterial[]
   statusLight: PulsingLight
   animatedParts?: readonly AnimatedPart[]
+  movingParts?: readonly MovingPart[]
 }
 
 const CAMERA_POSITION = new Vector3(12.5, 10.5, 14.5)
@@ -101,6 +112,7 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
   const deviceRoots = new Map<string, Group>()
   const deviceVisuals = new Map<string, DeviceVisualReferences>()
   const animatedParts: AnimatedPart[] = []
+  const movingParts: MovingPart[] = []
   const pulsingLights: PulsingLight[] = []
 
   function createMaterial(
@@ -147,6 +159,19 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
   ) {
     const part: AnimatedPart = { object, speed, axis, enabled: status === 'running' }
     animatedParts.push(part)
+    return part
+  }
+
+  function addMovingPart(
+    object: Object3D,
+    speed: number,
+    axis: MovingPart['axis'],
+    min: number,
+    max: number,
+    status: DeviceStatus,
+  ) {
+    const part: MovingPart = { object, speed, axis, min, max, enabled: status === 'running' }
+    movingParts.push(part)
     return part
   }
 
@@ -272,6 +297,7 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
   function createConveyor(device: Device) {
     const root = new Group()
     const deviceAnimatedParts: AnimatedPart[] = []
+    const deviceMovingParts: MovingPart[] = []
     const frameMaterial = createMaterial(0x263b49)
     const beltMaterial = createMaterial(0x111a21, { metalness: 0.1, roughness: 0.75 })
     const statusMaterial = createMaterial(statusMeta[device.status].hex)
@@ -288,7 +314,7 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
       roller.position.set(index * 0.46, 1.08, 0)
       roller.rotation.x = Math.PI / 2
       root.add(roller)
-      deviceAnimatedParts.push(addAnimatedPart(roller, 1.4, 'z', device.status))
+      deviceAnimatedParts.push(addAnimatedPart(roller, -2.4, 'z', device.status))
     }
 
     for (const x of [-1.75, 1.75]) {
@@ -300,15 +326,17 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
     }
 
     const packageBox = configureMesh(new Mesh(new BoxGeometry(0.62, 0.5, 0.72), statusMaterial))
-    packageBox.position.set(-0.65, 1.42, 0)
+    packageBox.position.set(-1.65, 1.42, 0)
     addEdges(packageBox)
     root.add(packageBox)
+    deviceMovingParts.push(addMovingPart(packageBox, 0.85, 'x', -1.65, 1.65, device.status))
     const statusLight = addStatusLight(root, device, new Vector3(1.75, 1.35, 0.72))
     return {
       root,
       statusMaterials: [statusMaterial],
       statusLight,
       animatedParts: deviceAnimatedParts,
+      movingParts: deviceMovingParts,
     }
   }
 
@@ -440,6 +468,7 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
       statusMaterials: build.statusMaterials,
       statusLight: build.statusLight,
       animatedParts: build.animatedParts ?? [],
+      movingParts: build.movingParts ?? [],
     }
     deviceVisuals.set(device.id, visualReferences)
     updateDeviceStatus(visualReferences, device.status, true)
@@ -479,6 +508,7 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
 
     const animateDevice = status === 'running'
     for (const part of visualReferences.animatedParts) part.enabled = animateDevice
+    for (const part of visualReferences.movingParts) part.enabled = animateDevice
     visualReferences.status = status
   }
 
@@ -744,6 +774,12 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
     for (const part of animatedParts) {
       if (part.enabled) part.object.rotation[part.axis] += part.speed * delta
     }
+    for (const part of movingParts) {
+      if (!part.enabled) continue
+      const range = part.max - part.min
+      const nextPosition = part.object.position[part.axis] + part.speed * delta
+      part.object.position[part.axis] = part.min + ((((nextPosition - part.min) % range) + range) % range)
+    }
     for (const light of pulsingLights) {
       if (!light.enabled) continue
       const wave = 0.5 + 0.5 * Math.sin(elapsed * 2.2 + light.offset)
@@ -869,6 +905,7 @@ export function useWorkstationScene(options: UseWorkstationSceneOptions) {
     deviceRoots.clear()
     deviceVisuals.clear()
     animatedParts.length = 0
+    movingParts.length = 0
     pulsingLights.length = 0
 
     if (renderer) {
