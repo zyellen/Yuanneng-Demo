@@ -21,3 +21,6 @@ logs/
 
 !pnpm-lock.yaml
 !server/data/.gitkeep
+
+# 本地面试准备资料
+docs/INTERVIEW_GUIDE.md
