@@ -12,6 +12,8 @@
 
 数据由后端定时任务模拟采集，不连接真实 PLC、MQTT 或工业网关。
 
+默认每 1.2 秒执行一轮模拟采集，每 25 轮生成一条报警（约 30 秒），报警总量最多保留 12 条；达到上限后删除最早报警再插入新报警。可通过 `app.realtime.interval-ms`、`app.realtime.alarm-every-ticks` 和 `app.realtime.max-alarms` 覆盖这些值。
+
 ## 目录
 
 ```text

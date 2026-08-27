@@ -79,6 +79,7 @@ sequenceDiagram
 ├── src/                         # Vue、Three.js、API 与实时控制代码
 ├── scripts/
 │   ├── dev.sh                   # 同时启动前后端
+│   ├── reset-demo.sh            # 重置本地演示数据库
 │   ├── verify.sh                # 本地质量门禁
 │   └── run-tests.mjs            # 前端测试入口
 ├── server/
@@ -86,7 +87,7 @@ sequenceDiagram
 │   ├── src/main/resources/      # 配置、SQLite schema 和种子数据
 │   ├── src/test/java/...        # MockMvc 集成测试
 │   └── data/                    # 本地 SQLite 文件目录（数据库不提交）
-├── docs/                        # 架构、面试讲解与 API 示例
+├── docs/                        # 架构与 API 示例
 ├── .github/workflows/ci.yml     # 前后端并行 CI
 ├── package.json                 # 前端命令与 pnpm 版本声明
 └── pnpm-lock.yaml               # 前端依赖锁文件
@@ -158,6 +159,14 @@ pnpm dev
 bash scripts/dev.sh
 ```
 
+演示前如需恢复 6 台设备和 6 条初始报警，请先停止后端，再从任意目录执行：
+
+```bash
+bash /path/to/threejs-demo/scripts/reset-demo.sh
+```
+
+在仓库根目录可直接执行 `bash scripts/reset-demo.sh`。脚本只清理本地 SQLite 数据，不会自动启动服务。
+
 默认 API 地址为 `http://127.0.0.1:8080`。如需覆盖，可复制 `.env.example` 为 `.env.local` 后修改；真实 `.env` 不提交。
 
 ## 测试与构建
@@ -183,7 +192,7 @@ pnpm typecheck
 pnpm build
 ```
 
-当前已验证：后端 `mvn test` 通过 6 个集成测试，`mvn package` 通过；前端 `pnpm test` 通过 3 个测试，`pnpm typecheck` 与 `pnpm build` 通过。
+当前已验证：后端 `mvn test` 通过 9 个测试（原有 8 个 API/异常处理测试，加 1 个配置校验单元测试），`mvn package` 通过；前端 `pnpm test` 通过 3 个测试，`pnpm typecheck` 与 `pnpm build` 通过。
 
 测试覆盖范围：
 

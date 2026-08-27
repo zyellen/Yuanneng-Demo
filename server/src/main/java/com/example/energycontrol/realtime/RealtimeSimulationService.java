@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicLong;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
@@ -24,21 +25,32 @@ import org.springframework.transaction.annotation.Transactional;
 public class RealtimeSimulationService {
 
     private static final ZoneId APPLICATION_ZONE = ZoneId.of("Asia/Shanghai");
-    private static final int MAX_ALARMS = 30;
 
     private final DeviceRepository deviceRepository;
     private final AlarmRepository alarmRepository;
     private final SseEventService sseEventService;
+    private final int alarmEveryTicks;
+    private final int maxAlarms;
     private final AtomicLong tickCounter = new AtomicLong();
 
     public RealtimeSimulationService(
             DeviceRepository deviceRepository,
             AlarmRepository alarmRepository,
-            SseEventService sseEventService
+            SseEventService sseEventService,
+            @Value("${app.realtime.alarm-every-ticks:25}") int alarmEveryTicks,
+            @Value("${app.realtime.max-alarms:12}") int maxAlarms
     ) {
+        if (alarmEveryTicks < 1) {
+            throw new IllegalArgumentException("app.realtime.alarm-every-ticks must be at least 1");
+        }
+        if (maxAlarms < 1) {
+            throw new IllegalArgumentException("app.realtime.max-alarms must be at least 1");
+        }
         this.deviceRepository = deviceRepository;
         this.alarmRepository = alarmRepository;
         this.sseEventService = sseEventService;
+        this.alarmEveryTicks = alarmEveryTicks;
+        this.maxAlarms = maxAlarms;
     }
 
     @Scheduled(fixedDelayString = "${app.realtime.interval-ms:1200}")
@@ -53,9 +65,9 @@ public class RealtimeSimulationService {
         }
 
         long tick = tickCounter.incrementAndGet();
-        if (tick % 6 == 0 && !onlineDevices.isEmpty()) {
+        if (tick % alarmEveryTicks == 0 && !onlineDevices.isEmpty()) {
             Alarm alarm = createAlarm(onlineDevices, timestamp, tick);
-            if (alarmRepository.count() >= MAX_ALARMS) {
+            if (alarmRepository.count() >= maxAlarms) {
                 alarmRepository.deleteOldest();
             }
             alarmRepository.insert(alarm);
@@ -73,8 +85,11 @@ public class RealtimeSimulationService {
     }
 
     private Alarm createAlarm(List<Device> devices, OffsetDateTime timestamp, long tick) {
-        Device device = devices.get((int) (tick / 6 % devices.size()));
-        boolean warning = device.status() == DeviceStatus.warning || device.status() == DeviceStatus.fault || tick % 12 == 0;
+        long alarmSequence = tick / alarmEveryTicks;
+        Device device = devices.get((int) (alarmSequence % devices.size()));
+        boolean warning = device.status() == DeviceStatus.warning
+                || device.status() == DeviceStatus.fault
+                || alarmSequence % 2 == 0;
         AlarmLevel level = warning ? AlarmLevel.warning : AlarmLevel.info;
         String suffix = String.format(Locale.ROOT, "%d-%04d", timestamp.toInstant().toEpochMilli(), tick % 10000);
         return new Alarm(

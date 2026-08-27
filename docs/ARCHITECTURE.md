@@ -59,7 +59,7 @@ deviceId + timestamp + temperature + pressure + voltage + load
 - 级别：`critical`、`warning`、`info`。
 - 状态：`pending`、`acknowledged`、`closed`。
 - 责任人：当前请求校验只接受“张工”或“李工”，用于演示指派流程。
-- SQLite 保存操作结果；模拟任务最多保留 30 条报警，达到上限时删除最早一条。
+- SQLite 保存操作结果；模拟任务默认每 25 个 tick 生成一条报警（1.2 秒周期下约 30 秒），最多保留 12 条，达到上限时删除最早一条。频率和上限可通过 `app.realtime.alarm-every-ticks`、`app.realtime.max-alarms` 配置。
 
 ## 3. REST 与 SSE 一致性策略
 
